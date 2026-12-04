@@ -196,7 +196,7 @@ La calculadora **no llama a ninguna API**, así que funciona sin conexión.
 | `src/texto.py` | `recortar()`: la regla de recorte de RF-10, compartida por el chat y el audio (T-23). | — |
 | `src/historial.py` | Arma las entradas del historial de la sesión; no guarda nada en disco (RF-17, RNF-15; T-28). | `calculadora` |
 | `src/estilos.py` | CSS de la interfaz, carga de las letras y funciones que arman el HTML de lo que solo se muestra (encabezado, tarjetas, desglose, burbujas), con el texto escapado (D-12, D-17). | — |
-| `src/exportacion.py` | `preparar_descarga()`: valida el texto de la última respuesta y lo convierte en bytes UTF-8 para la descarga (RF-32 a RF-35, sección 5.8). Función pura: sin Streamlit, sin disco y sin API (laboratorio 3). | — |
+| `src/exportacion.py` | `ultima_respuesta()` obtiene el texto de la última respuesta de la sesión y `codificar_respuesta()` lo valida y lo convierte en bytes UTF-8 para la descarga (RF-32 a RF-35, sección 5.8). Función pura: sin Streamlit, sin disco y sin API (laboratorio 3). | — |
 
 ### 4.5 Dependencias
 
@@ -353,27 +353,40 @@ Las versiones exactas se fijan en `requirements.txt` cuando se instalen por prim
 - **Salida:** el mismo formato que en 5.5, con el texto precedido por `[RESPUESTA SIMULADA]`.
 - Si ninguna FAQ coincide por palabras clave, devuelve `informacion_suficiente: false`.
 
-### 5.8 `exportacion.preparar_descarga(resultado: dict | None) -> bytes | None`
+### 5.8 Exportación: `exportacion.ultima_respuesta()` y `exportacion.codificar_respuesta()`
 
-*Laboratorio 3; decisión D-19 y ADR-0001.*
+*Laboratorio 3; decisión D-19 y ADR-0001. La exportación se divide en dos funciones puras que siguen el flujo pedido en el laboratorio: **obtener** la última respuesta → **validar** → **codificar** en UTF-8 → **entregar** la descarga (este último paso lo hace `app.py`). Decisión de Yeimy, 2026-12-04.*
 
-- **Entrada:** `st.session_state.ultima["resultado"]`, es decir, el diccionario que devuelve `asistente.responder()`, o `None` si la última consulta terminó en un error del servicio. Si todavía no hay consulta (`ultima` es `None`), `app.py` pasa `None`.
-- **Salida:** el texto de `resultado["respuesta"]` codificado en UTF-8 (sin BOM), listo para `st.download_button`, o `None` si no hay texto válido (RF-33).
-- **Reglas:**
-  - El texto se exporta **sin cambios**: no se recorta, no se le quitan espacios y no se prepara para la voz (RF-26 es solo para ElevenLabs).
-  - "Sin texto válido" significa que `resultado` es `None`, no tiene la clave `respuesta`, o `respuesta` no es texto, está vacío o tiene solo espacios (`texto.strip() == ""`).
-  - No usa Streamlit, no lee ni escribe archivos y no llama a ninguna API.
-  - No modifica `resultado`.
-- **Constantes:** `NOMBRE_ARCHIVO = "respuesta.txt"` · `TIPO_MIME = "text/plain"` · `AVISO_SIN_RESPUESTA = "Todavía no hay una respuesta para descargar."`
-- **En `app.py`:** `st.download_button("Descargar respuesta", data=..., file_name=NOMBRE_ARCHIVO, mime=TIPO_MIME, disabled=...)`, debajo de la respuesta. Si `preparar_descarga()` devuelve `None`, el botón queda desactivado y se muestra `AVISO_SIN_RESPUESTA` (RF-33).
+#### 5.8.1 `ultima_respuesta(ultima: dict | None) -> str | None` (obtener)
 
-| Entrada (`resultado`) | Salida esperada |
+- **Entrada:** `st.session_state.ultima`, es decir, `{"pregunta", "resultado", "error"}`, o `None` si todavía no hay consulta.
+- **Salida:** el texto de `ultima["resultado"]["respuesta"]` **sin cambios**, o `None` si no hay consulta, si la última consulta terminó en un error del servicio (`resultado` es `None`), si `resultado` no tiene la clave `respuesta` o si `respuesta` no es texto.
+- No decide si el texto está vacío: eso lo hace `codificar_respuesta()`.
+
+| Entrada (`ultima`) | Salida esperada |
 |---|---|
-| `{"respuesta": "La compra es el jueves y la lista se recibe todo el miércoles. Gracias, señora Peña.", …}` | Los bytes UTF-8 de ese texto; al decodificarlos, el texto es idéntico (CA-01) |
-| `{"respuesta": "[RESPUESTA SIMULADA] El cargo es del 15% entre ₡15.000 y ₡40.000.", …}` (modo demo) | El texto con el prefijo y los ₡, sin cambios |
-| `{"respuesta": "Puede hacer el SINPE Móvil al 8888-0000.", "audio": None, "aviso_audio": "El audio no está disponible en este momento."}` | Los bytes del texto: falló el audio, no el texto (CA-03, RF-19) |
-| `None` (error del servicio o sin consulta) | `None` (CA-02) |
-| `{"respuesta": ""}` · `{"respuesta": "   \n"}` | `None` (CA-02) |
+| `None` (sin consulta) | `None` |
+| `{"pregunta": "…", "resultado": None, "error": "No hay conexión…"}` | `None` (CA-02) |
+| `{"pregunta": "…", "resultado": {"respuesta": "Puede hacer el SINPE Móvil al 8888-0000.", "audio": None, "aviso_audio": "El audio no está disponible en este momento."}, "error": None}` | `"Puede hacer el SINPE Móvil al 8888-0000."`: falló el audio, no el texto (CA-03, RF-19) |
+| `{"pregunta": "…", "resultado": {"fuentes": []}, "error": None}` (sin `respuesta`) | `None` |
+
+#### 5.8.2 `codificar_respuesta(texto: str | None) -> bytes | None` (validar y codificar)
+
+- **Entrada:** el texto que devuelve `ultima_respuesta()`.
+- **Salida:** el texto codificado en UTF-8 (sin BOM), listo para `st.download_button`, o `None` si `texto` es `None`, está vacío o tiene solo espacios (`texto.strip() == ""`) (RF-33).
+- El texto se exporta **sin cambios**: no se recorta, no se le quitan espacios y no se prepara para la voz (RF-26 es solo para ElevenLabs).
+
+| Entrada (`texto`) | Salida esperada |
+|---|---|
+| `"La compra es el jueves y la lista se recibe todo el miércoles. Gracias, señora Peña."` | Los bytes UTF-8 de ese texto; al decodificarlos, el texto es idéntico (CA-01) |
+| `"[RESPUESTA SIMULADA] El cargo es del 15% entre ₡15.000 y ₡40.000."` (modo demo) | El texto con el prefijo y los ₡, sin cambios |
+| `None` · `""` · `"   \n"` | `None` (CA-02) |
+
+#### 5.8.3 Reglas comunes y uso en `app.py`
+
+- Ninguna de las dos funciones usa Streamlit, lee o escribe archivos, ni llama a una API. Tampoco modifican lo que reciben.
+- **Constantes:** `NOMBRE_ARCHIVO = "respuesta.txt"` · `TIPO_MIME = "text/plain"` · `AVISO_SIN_RESPUESTA = "Todavía no hay una respuesta para descargar."`
+- **En `app.py`:** `datos = exportacion.codificar_respuesta(exportacion.ultima_respuesta(st.session_state.ultima))` y luego `st.download_button("Descargar respuesta", data=datos or b"", file_name=NOMBRE_ARCHIVO, mime=TIPO_MIME, disabled=datos is None)`, debajo de la respuesta. Si `datos` es `None`, el botón queda desactivado y se muestra `AVISO_SIN_RESPUESTA` (RF-33). `app.py` importa el módulo (`from src import exportacion`) y llama a las funciones a través de él, para que las pruebas de integración puedan envolverlas con `monkeypatch`.
 
 ---
 
@@ -555,7 +568,7 @@ Se usa **pytest**. Las pruebas automatizadas **no llaman a las API reales**: usa
 | `test_demo.py` | Modo demo sin llamadas a la API; coincidencia sin distinguir mayúsculas ni tildes (RF-30); sin coincidencia → información insuficiente. | Modo sin créditos |
 | `test_coherencia_base.py` | Los porcentajes y montos de FAQ-02, FAQ-03 y FAQ-07 coinciden con la sección `tarifas` (RNF-14); ninguna respuesta de la base pasa de 400 caracteres (RF-27). | Validación de datos |
 | `test_seguridad.py` | `.env` está en `.gitignore`; `.env.example` no contiene valores en las variables `*_API_KEY`. | Claves fuera de Git |
-| `test_exportacion.py` y `test_app.py` | **Unitarias (`test_exportacion.py`), sin red ni disco:** texto con tildes, ñ y ₡ → bytes UTF-8 idénticos al decodificar (CA-01); `None`, sin `respuesta`, vacío o solo espacios → `None` (CA-02); prefijo del modo demo sin cambios; respuesta con el audio fallido → se exporta (CA-03); la función no modifica el resultado. La función no abre archivos (`builtins.open` parcheado) (CA-04). **De integración (`test_app.py`, AppTest con `asistente.responder` simulado y contado):** dos consultas seguidas → `preparar_descarga()` recibe solo la segunda respuesta (CA-03); con `audio: None` el botón sigue activo (CA-03); con un error del servicio, botón desactivado y aviso (CA-02); al hacer `click()` en el botón, `responder` no se vuelve a llamar y `historial` y `ultima` no cambian (CA-04). `AppTest` de Streamlit 1.67 permite leer `label` y `disabled` del botón y hacer `click()`, pero no leer los bytes del archivo; por eso el contenido exacto (CA-01) se prueba en la función pura. Todas se escriben antes de implementar (TDD, T-43). | Laboratorio 3: CA-01 a CA-04 |
+| `test_exportacion.py` y `test_app.py` | **Unitarias (`test_exportacion.py`), sin red ni disco:** `ultima_respuesta()`: sin consulta, error del servicio o sin `respuesta` → `None` (CA-02); respuesta con el audio fallido → devuelve el texto (CA-03). `codificar_respuesta()`: texto con tildes, ñ y ₡ → bytes UTF-8 idénticos al decodificar (CA-01); `None`, vacío o solo espacios → `None` (CA-02); prefijo del modo demo sin cambios. Ninguna de las dos modifica lo que recibe ni abre archivos (`builtins.open` parcheado) (CA-04). **De integración (`test_app.py`, AppTest con `asistente.responder` simulado y contado):** dos consultas seguidas → `codificar_respuesta()` recibe solo el texto de la segunda respuesta (CA-03); con `audio: None` el botón sigue activo (CA-03); con un error del servicio, botón desactivado y aviso (CA-02); al hacer `click()` en el botón, `responder` no se vuelve a llamar y `historial` y `ultima` no cambian (CA-04). `AppTest` de Streamlit 1.67 permite leer `label` y `disabled` del botón y hacer `click()`, pero no leer los bytes del archivo; por eso el contenido exacto (CA-01) se prueba en las funciones puras. Todas se escriben antes de implementar (TDD, T-43). | Laboratorio 3: CA-01 a CA-04 |
 
 Durante el desarrollo se agregaron además `test_app.py` (interfaz con `AppTest`), `test_config.py`, `test_estilos.py`, `test_historial.py` y `test_evaluar.py`, y `conftest.py`, que bloquea la red real. Al 2026-11-26 son 682 pruebas aprobadas (detalle por archivo en `plan.md`, T-31).
 

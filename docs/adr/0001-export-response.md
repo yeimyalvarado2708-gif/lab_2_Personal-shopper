@@ -26,14 +26,14 @@ El cliente pide descargar la última respuesta de Gemini como `respuesta.txt` (U
 
 ### A. Generación en memoria
 
-`exportacion.preparar_descarga()` convierte `resultado["respuesta"]` en bytes UTF-8, y `st.download_button` se los entrega al navegador. No se guarda nada en el servidor.
+`exportacion.ultima_respuesta()` obtiene el texto de `st.session_state.ultima`, `exportacion.codificar_respuesta()` lo valida y lo convierte en bytes UTF-8, y `st.download_button` se los entrega al navegador. No se guarda nada en el servidor.
 
 | A favor | En contra |
 |---|---|
 | Cumple CA-04 por diseño: no hay archivo en el servidor. | Los bytes se arman cada vez que se dibuja la pantalla mientras haya respuesta. El costo es mínimo: máximo 400 caracteres (RF-10). |
 | Es coherente con RNF-15: lo que vive en la sesión no toca el disco. | Si el cliente recarga la página, la respuesta se pierde y no hay nada que descargar (igual que el historial). |
 | No hay conflictos entre sesiones: cada una descarga su propia respuesta. | |
-| La función es pura: se prueba comparando bytes, sin archivos temporales. | |
+| Las funciones son puras: se prueban comparando textos y bytes, sin archivos temporales. | |
 | No agrega dependencias: `st.download_button` ya viene en Streamlit 1.67. | |
 
 ### B. Persistencia en disco
@@ -57,7 +57,7 @@ Se elige **A. Generación en memoria**.
 - Se exporta **solo el texto de la última respuesta de la sesión** (`resultado["respuesta"]`), sin la pregunta, la fuente, la categoría, la hora ni el audio. *(Decisión de Yeimy, 2026-12-04.)*
 - Si la última consulta **falló** (`resultado` es `None`), **no hay descarga**: el botón queda desactivado con el aviso *"Todavía no hay una respuesta para descargar."*, y no se ofrece una respuesta anterior. *(Decisión de Yeimy.)*
 - Si el texto existe pero **falló el audio** de ElevenLabs, **sí hay descarga** (RF-19, CA-03). *(Decisión de Yeimy.)*
-- La lógica va en `src/exportacion.py`, separada de la interfaz; `app.py` solo coloca el botón.
+- La lógica va en `src/exportacion.py`, separada de la interfaz, en dos funciones puras: `ultima_respuesta()` (obtener) y `codificar_respuesta()` (validar y codificar), siguiendo el flujo del laboratorio. `app.py` solo coloca el botón. *(Decisión de Yeimy, 2026-12-04: dos funciones en lugar de una.)*
 - Ruff y Bandit van en `requirements-dev.txt`, aparte de las dependencias de la app (RNF-17). *(Decisión de Yeimy.)*
 
 **Justificación:** B incumple un criterio obligatorio (CA-04) y agrega un riesgo de privacidad entre sesiones. A cumple los cuatro criterios sin dependencias nuevas y respeta las decisiones anteriores del proyecto (D-01, RNF-15).
