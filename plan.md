@@ -3,8 +3,8 @@
 **Laboratorio 2 · Desafío 1 · LE Claude Code**
 **Autora:** Yeimy Alvarado
 **Fecha de inicio:** 2026-11-23
-**Versión:** 1.44
-**Documentos relacionados:** `intent.md` v1.1 · `spec.md` v1.16 · `data/base_conocimiento.json` v1.4 · `tests/preguntas_evaluacion.json` v1.0
+**Versión:** 1.45
+**Documentos relacionados:** `intent.md` v1.2 · `spec.md` v1.17 · `docs/adr/0001-export-response.md` · `data/base_conocimiento.json` v1.4 · `tests/preguntas_evaluacion.json` v1.0
 
 ---
 
@@ -107,6 +107,24 @@
 | T-38 | Reflexión de 250 a 400 palabras: decisiones humanas, limitaciones del modelo, seguridad y aprendizajes. | Yeimy | ✅ Hecho | 2026-11-26: `reflexion.md` escrito por Yeimy a partir de un esquema y un borrador de Claude Code, que reescribió con su voz: decisiones humanas (la app nace de su negocio, base de conocimiento y diseño propios, trato de "usted", WhatsApp para seguir la atención con ella, revisión de los audios), limitaciones (planes gratuitos y 400 caracteres; el modelo no siempre entiende como se espera: a "¿Cuánto cuesta un televisor?" respondió cómo verificar si hay un producto, y en otra prueba agregó una razón que no estaba en la base, por lo que hay que revisar cada respuesta; ideas a futuro: consultas por voz y una API de PriceSmart), seguridad (claves solo en `.env`, fuera de Git) y aprendizajes (intent, spec y plan; pruebas con mocks; ser dueña de su programa). **396 palabras** (rango 250 a 400), verificadas con `split()` de Python sobre el texto de las cuatro secciones, sin títulos. |
 | T-39 | Revisar la coherencia final de intent, spec y plan con la app terminada. Subir a GitHub o crear el ZIP. | Yeimy | ✅ Hecho | 2026-11-26: revisión de coherencia con la app terminada. **`intent.md` v1.1** (decisión de Yeimy): el alcance y la privacidad decían que a Gemini se le enviaban "las FAQ relevantes" buscadas por palabras clave; se alinearon con D-02 (base completa; la búsqueda por palabras clave es solo del modo demo). Objetivos y criterios de éxito sin cambios: el 4 de 5 de T-33 se mide contra la meta original. **`spec.md` v1.16:** sección 12 cerrada (voz y créditos hechos en T-21; condiciones de datos de Gemini revisadas en T-39); `ELEVENLABS_VOICE_ID` y `GEMINI_MODEL` sin "pendiente"; `texto.py` e `historial.py` en la tabla de módulos y en la estructura; archivos de prueba agregados durante el desarrollo; `README.md` y `reflexion.md` en la estructura. **Condiciones de datos de Gemini** (decisión de Yeimy: revisarlas): según los términos adicionales de la API de Gemini, en el plan gratuito Google puede usar las preguntas y respuestas para mejorar sus productos y revisores humanos pueden leerlas (desvinculadas de la cuenta); se recomienda no enviar datos personales. Se agregó al README con el enlace oficial; la reflexión no cambia (396 de 400 palabras). **`plan.md` v1.44:** referencias a intent v1.1 y spec v1.16; créditos de ElevenLabs revisados antes del video. Repositorio público al día: https://github.com/yeimyalvarado2708-gif/lab_2_Personal-shopper. Validado por Yeimy. Entrega: enlace del repositorio público. |
 
+### Fase 7 — Laboratorio 3: descargar la última respuesta
+
+Cambio pedido en el laboratorio 3 (*De la especificación al Pull Request*): descargar la última respuesta como `respuesta.txt` (`intent.md` sección 9; `spec.md` D-19, RF-32 a RF-35, RNF-17 y 5.8; ADR-0001). Se trabaja en la rama `feature/export-response`, y `main` no cambia hasta el merge (T-49). Se siguen las reglas de la sección 1: una tarea por vez y con evidencia.
+
+| ID | Tarea | Requisitos | Responsable | Estado | Evidencia de terminación |
+|---|---|---|---|---|---|
+| T-40 | Dejar `main` sin cambios pendientes y al día, y crear la rama `feature/export-response` (paso 1 del laboratorio). | — | Yeimy | ✅ Hecho | 2026-12-04: commit `9d294ea` (documento de entrega del laboratorio 2) subido a GitHub; `git status` → *"up to date with 'origin/main'… working tree clean"*; `git pull --ff-only origin main` → *"Already up to date."*; `git switch -c feature/export-response` → *"Switched to a new branch"*. |
+| T-41 | Actualizar `intent.md` (sección 9), `spec.md` (D-19, RF-32 a RF-35, RNF-17, 5.8, secciones 6, 7, 10 y 11) y este plan, y escribir `docs/adr/0001-export-response.md` (en memoria contra disco) (paso 2). | Laboratorio 3, paso 2 | Yeimy + Claude Code | 🔄 En curso | Documentos redactados por Claude Code con las decisiones de Yeimy del 2026-12-04 (solo el texto de la última respuesta de la sesión; sin descarga si la consulta falló; con descarga si solo falló el audio; Ruff y Bandit en `requirements-dev.txt`). Falta la revisión de Yeimy, pasar el ADR a "Aceptado" y hacer el commit. |
+| T-42 | Crear `requirements-dev.txt` (`-r requirements.txt`, `ruff` y `bandit` con versión exacta), instalarlo en `.venv` y anotar las versiones en la sección 8. | RNF-17 | Claude Code + Yeimy | ⬜ Pendiente | `pip install -r requirements-dev.txt` y `pip check` sin errores; `ruff --version` y `bandit --version` anotados. |
+| T-43 | **Pruebas primero (TDD):** escribir las pruebas de los cuatro casos mínimos del laboratorio **antes de implementar**, cada una en el nivel donde se puede comprobar. **Unitarias, en `tests/test_exportacion.py`** (función pura, sin red ni disco): respuesta con tildes y ñ → contenido exacto en UTF-8 (CA-01); texto ausente, vacío o con solo espacios → sin descarga (CA-02); respuesta con el audio fallido → se exporta (CA-03). **De integración, en `tests/test_app.py`** (`AppTest` con `asistente.responder` simulado): dos respuestas consecutivas → se descarga solo la última (CA-03); ElevenLabs falla → el texto se puede descargar (CA-03); al descargar, cero llamadas a Gemini y a ElevenLabs y el historial sin cambios (CA-04). Ejecutarlas y comprobar que fallan por la razón prevista. Elegir un caso de aceptación que quede pendiente para ver el CI en rojo en T-48. | RF-32 a RF-35 | Claude Code + Yeimy | ⬜ Pendiente | Captura de `pytest` con las pruebas nuevas de los dos archivos fallando por la razón prevista; caso pendiente anotado aquí. Ninguna prueba se modifica para ocultar un defecto. |
+| T-44 | `src/exportacion.py`: `preparar_descarga()`, `NOMBRE_ARCHIVO`, `TIPO_MIME` y `AVISO_SIN_RESPUESTA` (contrato 5.8). Sin dependencias nuevas ni cambios en otros módulos. | RF-32 a RF-35, D-19 | Claude Code | ⬜ Pendiente | `test_exportacion.py` pasa (salvo el caso pendiente de T-43); las 682 pruebas anteriores siguen aprobadas. Diff revisado por Yeimy. |
+| T-45 | Integración mínima en `app.py`: botón "Descargar respuesta" (`st.download_button`) debajo de la respuesta; desactivado y con aviso si no hay texto válido. Verificar en Streamlit 1.67 si conviene `on_click="ignore"` para que la descarga no vuelva a ejecutar la página. No se escriben pruebas nuevas: deben pasar las de integración escritas en T-43. | RF-32 a RF-35 | Claude Code + Yeimy | ⬜ Pendiente | Las pruebas de `test_app.py` escritas en T-43 aprobadas, junto con las anteriores; prueba manual de Yeimy en modo demo: `respuesta.txt` abierto con tildes y ñ correctas, y botón desactivado con aviso después de un error (capturas en `evidencias/`). |
+| T-46 | Verificación local: `python -m pytest -q`, `python -m ruff check src tests app.py`, `python -m bandit -r src app.py`, `git diff --check` y `git diff`. | Laboratorio 3, paso 5 | Yeimy | ⬜ Pendiente | Las cinco salidas sin errores (capturas). Si Ruff o Bandit señalan código del laboratorio 2, se aplica R-11 o R-12. |
+| T-47 | `.github/workflows/ci.yml`: job **quality** (en `pull_request` y `push` a `main`; `permissions: contents: read`; `actions/checkout`, `actions/setup-python` y versiones documentadas; instala `requirements-dev.txt`; pytest, Ruff y Bandit; sin claves) y job **delivery** (solo en `push` a `main`, `needs: quality`; ZIP versionado con `git archive`; `actions/upload-artifact`; sin secretos). Yeimy debe entender cada paso. | Laboratorio 3, paso 5 | Claude Code + Yeimy | ⬜ Pendiente | Workflow revisado por Yeimy, con una explicación breve de cada paso. |
+| T-48 | Subir la rama con el workflow y la prueba pendiente → **CI en rojo** en el Pull Request; completar el caso → **CI en verde**. El PR incluye motivo, enlace al ADR, criterios de aceptación, archivos modificados y evidencia de pruebas. | Laboratorio 3, paso 6 | Yeimy | ⬜ Pendiente | Enlace del PR; capturas del CI en rojo y en verde. `main` nunca se rompe. |
+| T-49 | Revisión de un compañero (corrección, seguridad, mantenibilidad), aprobación y merge. Configurar los status checks obligatorios si GitHub lo permite en el repositorio; si no, verificar a mano y documentar la limitación. Comprobar que corrió el job delivery y descargar el ZIP. | Laboratorio 3, paso 6 | Yeimy + compañero | ⬜ Pendiente | Revisión aprobada en el PR, merge hecho, captura del artifact y ZIP descargado. |
+| T-50 | Demo breve (2 min): descarga, error controlado y pipeline. | Rúbrica | Yeimy | ⬜ Pendiente | Video o demostración en clase. |
+
 ---
 
 ## 3. Dependencias entre tareas
@@ -122,6 +140,7 @@
 | T-25 a T-29 | T-15, T-19, T-23 | La interfaz une todos los módulos. |
 | T-33 | T-20, T-25 | La evaluación necesita el flujo completo funcionando. |
 | T-35 a T-39 | T-31 a T-34 | La entrega se prepara cuando todo está verificado. |
+| T-41 a T-50 | T-40 | El laboratorio 3 parte de `main` limpio y al día, en la rama `feature/export-response`. T-43 va antes que T-44 (TDD) y T-47 antes que T-48 (CI en el PR). |
 
 **Dependencias externas:** cuenta en Google AI Studio, cuenta gratuita en ElevenLabs, cuenta en GitHub, Visual Studio Code con Claude Code y conexión a internet (solo en las fases 2, 3 y 5).
 
@@ -190,6 +209,10 @@ El laboratorio pide al menos tres. Se registran aquí con datos reales a medida 
 | R-08 | **La voz pronuncia mal** los montos o los teléfonos. | Media | Bajo | `normalizar_para_audio()` (T-22). | Ajustar las reglas de normalización y registrarlo como ciclo de desarrollo. |
 | R-09 | **Falta de tiempo** para terminar todas las tareas. | Media | Medio | Prioridades de la sección 4. | Entregar los mínimos completos y dejar documentado lo que quedó pendiente, sin ocultarlo. |
 | R-10 | **Python menor a 3.11** en la Mac. | Baja | Medio | Verificarlo en T-06. | Instalar Python 3.11 o superior desde python.org antes de continuar. |
+| R-11 | **Ruff señala problemas en el código del laboratorio 2** al revisar `src`, `tests` y `app.py` por primera vez. | Alta | Medio | Ejecutar Ruff en T-42/T-46, antes de crear el workflow. | Corregir con `ruff check --fix` solo los cambios seguros y en un commit aparte; no cambiar la lógica de funciones no relacionadas. Si hay reglas que no aplican, documentarlas en vez de ocultarlas. |
+| R-12 | **Bandit marca falsos positivos.** | Media | Bajo | Revisar `bandit -r src app.py` (sin `tests/`, donde `assert` es normal). | Revisar cada aviso; si es un falso positivo, marcarlo con `# nosec` y una justificación en el código y en el PR. |
+| R-13 | **El botón de descarga vuelve a ejecutar la página** y algo se procesa de nuevo. | Baja | Medio | Prueba de CA-04 en T-45 (cero llamadas externas, historial sin cambios). | Usar `on_click="ignore"` en `st.download_button`, si Streamlit 1.67 lo ofrece (por verificar). |
+| R-14 | **No hay un compañero disponible para la revisión** (el proyecto se desarrolló de forma individual). | Media | Alto | Pedir la revisión a un compañero del curso con tiempo. | Coordinarlo con el profesor y documentar en el PR quién revisó o la limitación. |
 
 ---
 
@@ -228,6 +251,7 @@ Se completa en la tarea T-34.
 | Voz de ElevenLabs (nombre, no la clave) | Bella - Professional, Bright, Warm (`premade`, `hpp4J3VqNfWAUOO0d1Us`) · modelo `eleven_multilingual_v2` | 2026-11-25 |
 | Créditos de ElevenLabs disponibles | Plan Free: 10 000 de 10 000 caracteres al mes · se renuevan el 2026-12-26. Después de T-24: 9 898 disponibles (102 usados). Después de T-26 y C-04: 9 455 disponibles. Revisado antes del video de T-36: 9 455 de 10 000 (se renuevan el 2026-12-26) | 2026-11-26 |
 | Versiones de las dependencias (`streamlit`, `google-genai`, `elevenlabs`, `python-dotenv`, `pytest`) | streamlit 1.67.0 · google-genai 3.6.1 · elevenlabs 2.79.0 · python-dotenv 1.2.4 · pytest 9.2.0 | 2026-11-23 |
+| Versiones de las herramientas de desarrollo (`ruff`, `bandit`) | Pendiente (T-42) | — |
 
 ---
 
@@ -280,3 +304,4 @@ Se completa en la tarea T-34.
 | 2026-11-26 | 1.42 | T-37 completada: revisión de los 6 ciclos; commit de C-06 agregado y nota sobre los momentos probables. |
 | 2026-11-26 | 1.43 | T-38 completada: `reflexion.md` de 396 palabras, con ejemplos del comportamiento del modelo. |
 | 2026-11-26 | 1.44 | T-39 completada: coherencia final; `intent.md` v1.1, `spec.md` v1.16 y condiciones de datos de Gemini en el README. |
+| 2026-12-04 | 1.45 | Fase 7 (laboratorio 3): T-40 completada y T-41 a T-50 planificadas; riesgos R-11 a R-14; referencias a `intent.md` v1.2, `spec.md` v1.17 y ADR-0001. |
