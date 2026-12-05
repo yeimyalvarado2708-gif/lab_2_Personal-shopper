@@ -385,6 +385,7 @@ Las versiones exactas se fijan en `requirements.txt` cuando se instalen por prim
 #### 5.8.3 Reglas comunes y uso en `app.py`
 
 - Ninguna de las dos funciones usa Streamlit, lee o escribe archivos, ni llama a una API. Tampoco modifican lo que reciben.
+- **Por qué devuelven `None` y no lanzan `ErrorValidacion`,** a diferencia de `validar_pregunta()` y `validar_monto()` (5.1, 5.2): no tener una respuesta para descargar no es un error del cliente, sino un estado normal de la app (por ejemplo, al abrirla). La interfaz solo necesita saber si activa el botón, y `None` lo dice sin un `try/except` cada vez que se dibuja la pantalla. `ErrorValidacion` se sigue usando para lo que el cliente escribe mal (RF-02, RF-16).
 - **Constantes:** `NOMBRE_ARCHIVO = "respuesta.txt"` · `TIPO_MIME = "text/plain"` · `AVISO_SIN_RESPUESTA = "Todavía no hay una respuesta para descargar."`
 - **En `app.py`:** `datos = exportacion.codificar_respuesta(exportacion.ultima_respuesta(st.session_state.ultima))` y luego `st.download_button("Descargar respuesta", data=datos or b"", file_name=NOMBRE_ARCHIVO, mime=TIPO_MIME, disabled=datos is None)`, debajo de la respuesta. Si `datos` es `None`, el botón queda desactivado con `help=AVISO_SIN_RESPUESTA`; el aviso visible debajo del botón se muestra solo si `st.session_state.ultima` no es `None`, es decir, si ya hubo una consulta (RF-33). `app.py` importa el módulo (`from src import exportacion`) y llama a las funciones a través de él, para que las pruebas de integración puedan envolverlas con `monkeypatch`.
 
