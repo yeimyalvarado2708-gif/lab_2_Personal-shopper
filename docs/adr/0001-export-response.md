@@ -80,5 +80,5 @@ Se elige **A. Generación en memoria**.
 
 **Riesgos**
 
-- Al hacer clic en `st.download_button`, Streamlit puede volver a ejecutar la página. No llama a ninguna API, porque `procesando` es `False`, pero se verifica con una prueba (T-45) y, si hace falta, con la opción `on_click="ignore"` (por verificar en Streamlit 1.67). Ver R-13 en `plan.md`.
+- Por defecto, al hacer clic en `st.download_button`, Streamlit vuelve a ejecutar la página. Se evita con `on_click="ignore"` (decisión de Yeimy; la opción existe en Streamlit 1.67.0): la descarga ocurre solo en el navegador y no corre nada en Python. La prueba de CA-04 lo vigila. Ver R-13 en `plan.md`.
 - Algunos editores antiguos de Windows podrían mostrar mal las tildes de un UTF-8 sin BOM. Se acepta: el criterio pide UTF-8 y conservar el contenido, y agregar el BOM cambiaría los bytes del archivo.
