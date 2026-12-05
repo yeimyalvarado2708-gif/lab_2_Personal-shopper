@@ -1,6 +1,6 @@
 # ADR-0001: Exportación de la última respuesta
 
-**Estado:** Propuesto *(pasa a Aceptado cuando Yeimy lo apruebe, antes de T-43)*
+**Estado:** Aceptado *(aprobado por Yeimy el 2026-12-04)*
 **Fecha:** 2026-12-04
 **Autora:** Yeimy Alvarado
 **Relacionado con:** `intent.md` v1.2 (sección 9) · `spec.md` v1.17 (D-19, RF-32 a RF-35, RNF-17, 5.8) · `plan.md` v1.45 (T-40 a T-50) · Laboratorio 3
