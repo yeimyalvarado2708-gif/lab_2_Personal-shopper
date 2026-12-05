@@ -13,7 +13,7 @@ descargar devuelven ``None`` en lugar de lanzar ``ErrorValidacion``: no tener
 respuesta es un estado normal de la app, no un error del cliente (5.8.3).
 
 T-43: esqueleto para las pruebas (TDD). T-44: funciones completas, salvo el
-texto con solo espacios, que se completa en T-48.
+texto con solo espacios. T-48: caso de solo espacios completado.
 """
 
 from __future__ import annotations
@@ -48,8 +48,7 @@ def codificar_respuesta(texto: str | None) -> bytes | None:
     Devuelve ``None`` si ``texto`` es ``None``, está vacío o tiene solo
     espacios (RF-33).
     """
-    # T-44: a propósito, todavía no se rechaza el texto con solo espacios
-    # (caso pendiente para el CI en rojo; se completa en T-48).
-    if not texto:
+    # Se valida con strip(), pero se codifica el texto original, sin cambios (RF-32).
+    if texto is None or texto.strip() == "":
         return None
     return texto.encode("utf-8")
