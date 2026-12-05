@@ -1,0 +1,6 @@
+# Herramientas de desarrollo del Asistente "Personal Shopper" (RNF-17, T-42)
+# Solo para la computadora de desarrollo y GitHub Actions; la app no las necesita.
+# Versiones exactas, instaladas y verificadas el 2026-12-04 con Python 3.14.7.
+-r requirements.txt
+ruff==0.17.6
+bandit==1.9.4
