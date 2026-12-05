@@ -55,7 +55,7 @@ Escribir `respuesta.txt` en una carpeta del servidor (por ejemplo, `exportacione
 Se elige **A. Generación en memoria**.
 
 - Se exporta **solo el texto de la última respuesta de la sesión** (`resultado["respuesta"]`), sin la pregunta, la fuente, la categoría, la hora ni el audio. *(Decisión de Yeimy, 2026-12-04.)*
-- Si la última consulta **falló** (`resultado` es `None`), **no hay descarga**: el botón queda desactivado con el aviso *"Todavía no hay una respuesta para descargar."*, y no se ofrece una respuesta anterior. *(Decisión de Yeimy.)*
+- Si la última consulta **falló** (`resultado` es `None`), **no hay descarga**: el botón queda desactivado con el aviso *"Todavía no hay una respuesta para descargar."*, y no se ofrece una respuesta anterior. Al abrir la app, sin consultas, ese texto va solo en la ayuda emergente del botón, para que no parezca un error. *(Decisiones de Yeimy.)*
 - Si el texto existe pero **falló el audio** de ElevenLabs, **sí hay descarga** (RF-19, CA-03). *(Decisión de Yeimy.)*
 - La lógica va en `src/exportacion.py`, separada de la interfaz, en dos funciones puras: `ultima_respuesta()` (obtener) y `codificar_respuesta()` (validar y codificar), siguiendo el flujo del laboratorio. `app.py` solo coloca el botón. *(Decisión de Yeimy, 2026-12-04: dos funciones en lugar de una.)*
 - Ruff y Bandit van en `requirements-dev.txt`, aparte de las dependencias de la app (RNF-17). *(Decisión de Yeimy.)*
