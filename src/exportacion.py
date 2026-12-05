@@ -12,7 +12,8 @@ ninguna API y no modifican lo que reciben (CA-04). Si no hay nada para
 descargar devuelven ``None`` en lugar de lanzar ``ErrorValidacion``: no tener
 respuesta es un estado normal de la app, no un error del cliente (5.8.3).
 
-T-43: esqueleto para las pruebas (TDD). Las funciones se completan en T-44.
+T-43: esqueleto para las pruebas (TDD). T-44: funciones completas, salvo el
+texto con solo espacios, que se completa en T-48.
 """
 
 from __future__ import annotations
@@ -30,7 +31,15 @@ def ultima_respuesta(ultima: dict | None) -> str | None:
     ``respuesta`` o si ``respuesta`` no es texto. No decide si el texto está
     vacío: eso lo hace ``codificar_respuesta()``.
     """
-    raise NotImplementedError("T-44: ultima_respuesta() todavía no está implementada.")
+    if ultima is None:
+        return None
+    resultado = ultima.get("resultado")
+    if not isinstance(resultado, dict):  # None: la consulta terminó en un error del servicio
+        return None
+    texto = resultado.get("respuesta")
+    if not isinstance(texto, str):
+        return None
+    return texto
 
 
 def codificar_respuesta(texto: str | None) -> bytes | None:
@@ -39,4 +48,8 @@ def codificar_respuesta(texto: str | None) -> bytes | None:
     Devuelve ``None`` si ``texto`` es ``None``, está vacío o tiene solo
     espacios (RF-33).
     """
-    raise NotImplementedError("T-44: codificar_respuesta() todavía no está implementada.")
+    # T-44: a propósito, todavía no se rechaza el texto con solo espacios
+    # (caso pendiente para el CI en rojo; se completa en T-48).
+    if not texto:
+        return None
+    return texto.encode("utf-8")
