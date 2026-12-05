@@ -120,7 +120,7 @@ Estas decisiones las tomó la autora antes de escribir la especificación. Todo 
 | **RNF-14** | Coherencia de datos | Los montos y porcentajes escritos en las FAQ deben coincidir con la sección `tarifas`. Una prueba automática lo verifica, y la base no se considera válida si falla. |
 | **RNF-15** | Privacidad | El historial vive solo en la memoria de la sesión (`st.session_state`): no se guarda en disco y se borra al cerrar o recargar la página. Los registros de consola no incluyen las preguntas de los clientes. |
 | **RNF-16** | Mantenibilidad | Las versiones exactas de las dependencias se fijan en `requirements.txt` (`paquete==versión`), para que un cambio en los SDK no rompa el proyecto. |
-| **RNF-17** | Mantenibilidad | Las herramientas de desarrollo **Ruff** (linter) y **Bandit** (análisis de seguridad, SAST) se fijan con versión exacta en `requirements-dev.txt`, que empieza con `-r requirements.txt`. No van en `requirements.txt` porque la app no las necesita para ejecutarse (decisión de Yeimy, laboratorio 3). `pytest` se queda en `requirements.txt` para no cambiar la instalación de RNF-10. |
+| **RNF-17** | Mantenibilidad | Las herramientas de desarrollo **Ruff** (linter) y **Bandit** (análisis de seguridad, SAST) se fijan con versión exacta en `requirements-dev.txt`, que empieza con `-r requirements.txt`. No van en `requirements.txt` porque la app no las necesita para ejecutarse (decisión de Yeimy, laboratorio 3). `pytest` se queda en `requirements.txt` para no cambiar la instalación de RNF-10. **La configuración de Ruff va en `ruff.toml`**, versionado en Git: `target-version = "py311"` (la versión mínima de RNF-10) y reglas fijas `select = ["E4", "E7", "E9", "F"]`, que son las de Ruff por defecto escritas de forma explícita, para que un cambio de versión de Ruff no cambie lo que se revisa. La computadora de desarrollo y GitHub Actions usan el mismo archivo. |
 
 ---
 
@@ -403,6 +403,7 @@ lab_2_Personal-shopper/
 ├── reflexion.md
 ├── requirements.txt
 ├── requirements-dev.txt  ← Ruff y Bandit, solo desarrollo (RNF-17)
+├── ruff.toml             ← reglas de Ruff, iguales en local y en CI (RNF-17)
 ├── .env.example          ← nombres de variables, sin secretos
 ├── .env                  ← claves reales (NO se sube a Git)
 ├── .gitignore
