@@ -1,0 +1,85 @@
+# CI/CD del Asistente "Personal Shopper" (laboratorio 3, T-47; spec.md sección 10).
+# - quality: pytest, Ruff y Bandit en cada Pull Request y en cada push a main.
+# - delivery: ZIP versionado del código, solo en push a main y si quality aprobó.
+# No usa claves de API ni secretos: las pruebas usan mocks y conftest.py bloquea la red.
+#
+# Versiones de las acciones (revisadas el 2026-12-04), fijadas al commit exacto (SHA)
+# para que nadie pueda cambiar lo que se ejecuta moviendo una etiqueta:
+#   actions/checkout        v7.0.1
+#   actions/setup-python    v7.1.0
+#   actions/upload-artifact v7.0.2
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Permiso mínimo: solo leer el código del repositorio.
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Calidad (pytest, Ruff, Bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Instalar Python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Instalar dependencias (app + Ruff + Bandit)
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Pruebas (pytest)
+        run: python -m pytest -q
+
+      - name: Calidad del código (Ruff, con ruff.toml)
+        run: python -m ruff check src tests app.py
+
+      - name: Seguridad (Bandit sobre src y app.py)
+        run: python -m bandit -r src app.py
+
+  delivery:
+    name: Entrega (ZIP versionado)
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Calcular el nombre del ZIP
+        run: echo "ZIP_NAME=personal-shopper-${{ github.run_number }}-${GITHUB_SHA::7}.zip" >> "$GITHUB_ENV"
+
+      - name: Crear el ZIP con los archivos rastreados por Git
+        run: git archive --format=zip --output="$ZIP_NAME" HEAD
+
+      # Falla si el ZIP trae secretos: .env y sus variantes (.env.local, .env.prod…),
+      # llaves privadas (.pem, .key, .p12, .pfx, id_rsa, id_ed25519) o
+      # .streamlit/secrets.toml. Se permite .env.example, que no tiene claves.
+      - name: Comprobar que el ZIP no contiene secretos
+        run: |
+          unzip -Z1 "$ZIP_NAME" > "$RUNNER_TEMP/lista.txt"
+          cat "$RUNNER_TEMP/lista.txt"
+          PATRON='(^|/)\.env(\.[^/]+)?$|\.(pem|key|p12|pfx)$|(^|/)id_(rsa|ed25519)$|(^|/)\.streamlit/secrets\.toml$'
+          PROHIBIDOS=$(grep -E "$PATRON" "$RUNNER_TEMP/lista.txt" | grep -Ev '(^|/)\.env\.example$' || true)
+          if [ -n "$PROHIBIDOS" ]; then
+            echo "::error::El ZIP contiene archivos con posibles secretos. No se publica."
+            echo "$PROHIBIDOS"
+            exit 1
+          fi
+          echo "Sin secretos en el ZIP."
+
+      - name: Publicar el ZIP como artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.ZIP_NAME }}
+          archive: false
+          retention-days: 30
+          if-no-files-found: error

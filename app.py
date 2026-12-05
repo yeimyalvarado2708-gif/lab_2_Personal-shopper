@@ -41,6 +41,12 @@ Decisiones de Yeimy (2026-11-26, T-29):
 - Si la base o la configuración fallan al abrir, se ven el encabezado, el
   aviso con el botón y el pie (con el teléfono de respaldo de la sección 7).
 
+T-45 (laboratorio 3): botón "Descargar respuesta" debajo de la respuesta
+(RF-32 a RF-35, D-19, spec 5.8.3). El archivo se arma en memoria con
+``src/exportacion.py``; ``on_click="ignore"``: descargar no vuelve a ejecutar
+la app. Decisión de Yeimy (2026-12-04): el aviso visible de RF-33 es un
+``st.caption`` gris, sin color de error.
+
 RF-31: mientras se procesa una pregunta, el botón Enviar, el campo y las
 preguntas rápidas quedan desactivados. El clic solo guarda la pregunta en
 ``pendiente`` (callback); la siguiente ejecución dibuja los controles ya
@@ -53,7 +59,7 @@ import logging
 
 import streamlit as st
 
-from src import demo, estilos, historial
+from src import demo, estilos, exportacion, historial
 from src.asistente import responder
 from src.base_conocimiento import cargar_base
 from src.calculadora import (
@@ -158,6 +164,23 @@ def mostrar_respuesta(r: dict, base: dict) -> None:
         boton_whatsapp(demo.telefono_whatsapp(base))
 
 
+def boton_descarga(ultima: dict | None) -> None:
+    """Descarga de la última respuesta como respuesta.txt (RF-32 a RF-35, spec 5.8.3).
+
+    Sin texto válido, el botón queda desactivado con el aviso en la ayuda
+    emergente; si ya hubo una consulta, el aviso también se ve debajo (RF-33).
+    """
+    datos = exportacion.codificar_respuesta(exportacion.ultima_respuesta(ultima))
+    st.download_button(
+        "Descargar respuesta", data=datos or b"", file_name=exportacion.NOMBRE_ARCHIVO,
+        mime=exportacion.TIPO_MIME, key="descargar",
+        disabled=datos is None, help=exportacion.AVISO_SIN_RESPUESTA if datos is None else None,
+        on_click="ignore",  # la descarga ocurre en el navegador: no corre nada en Python (CA-04)
+    )
+    if datos is None and ultima is not None:
+        st.caption(exportacion.AVISO_SIN_RESPUESTA)
+
+
 def pestana_preguntar(base: dict, config) -> None:
     procesando = st.session_state.procesando
     ultima = st.session_state.ultima
@@ -170,6 +193,7 @@ def pestana_preguntar(base: dict, config) -> None:
             mostrar_respuesta(ultima["resultado"], base)
     else:
         st.html(estilos.saludo())
+    boton_descarga(ultima)
 
     with st.container(horizontal=True, gap="small"):
         for i, (etiqueta, pregunta) in enumerate(PREGUNTAS_RAPIDAS.items()):

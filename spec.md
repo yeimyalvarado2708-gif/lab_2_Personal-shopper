@@ -3,8 +3,8 @@
 **Laboratorio 2 · Desafío 1 · LE Claude Code**
 **Autora:** Yeimy Alvarado
 **Fecha:** 2026-11-23
-**Versión:** 1.16 (1.1: revisión de arquitectura del 2026-11-23 · 1.2: errores 404 y 500/503 de Gemini, agregados en T-18 el 2026-11-25 · 1.3: RF-24 y RF-10 precisados en T-19 el 2026-11-25 · 1.4: mensaje fijo de RF-24 con la fórmula tomada de `tarifas`, 2026-11-25 · 1.5: RF-26 y 5.6.1 precisados en T-22 el 2026-11-25 · 1.6: RF-20, 5.6 y sección 7 precisados en T-23 el 2026-11-25 · 1.7: diseño de la interfaz, D-12 a D-18, 2026-11-25 · 1.8: saludo con "usted" y selectores de Streamlit 1.67, en T-25 el 2026-11-25 · 1.9: RF-09 y D-15 precisados en T-26 el 2026-11-25 · 1.10: RF-26 y 5.6.1, montos en palabras para la voz, ciclo C-04 del 2026-11-25 · 1.11: D-16 precisado en T-27 el 2026-11-25 · 1.12: excepción de D-17 para marcar la página en español, 2026-11-25 · 1.13: RF-17 precisado en T-28 el 2026-11-25 · 1.14: presentación de los errores en pantalla, T-29 del 2026-11-26 · 1.15: RF-21 y 5.5, mensaje fijo para precios y marcas de productos, ciclo C-06 del 2026-11-26 · 1.16: coherencia final con la app terminada, T-39 del 2026-11-26)
-**Documento relacionado:** `intent.md` v1.1
+**Versión:** 1.18 (1.1: revisión de arquitectura del 2026-11-23 · 1.2: errores 404 y 500/503 de Gemini, agregados en T-18 el 2026-11-25 · 1.3: RF-24 y RF-10 precisados en T-19 el 2026-11-25 · 1.4: mensaje fijo de RF-24 con la fórmula tomada de `tarifas`, 2026-11-25 · 1.5: RF-26 y 5.6.1 precisados en T-22 el 2026-11-25 · 1.6: RF-20, 5.6 y sección 7 precisados en T-23 el 2026-11-25 · 1.7: diseño de la interfaz, D-12 a D-18, 2026-11-25 · 1.8: saludo con "usted" y selectores de Streamlit 1.67, en T-25 el 2026-11-25 · 1.9: RF-09 y D-15 precisados en T-26 el 2026-11-25 · 1.10: RF-26 y 5.6.1, montos en palabras para la voz, ciclo C-04 del 2026-11-25 · 1.11: D-16 precisado en T-27 el 2026-11-25 · 1.12: excepción de D-17 para marcar la página en español, 2026-11-25 · 1.13: RF-17 precisado en T-28 el 2026-11-25 · 1.14: presentación de los errores en pantalla, T-29 del 2026-11-26 · 1.15: RF-21 y 5.5, mensaje fijo para precios y marcas de productos, ciclo C-06 del 2026-11-26 · 1.16: coherencia final con la app terminada, T-39 del 2026-11-26 · 1.17: descarga de la última respuesta (D-19, RF-32 a RF-35, RNF-17, 5.8), laboratorio 3, 2026-12-04 · 1.18: el aviso visible de RF-33 es un `st.caption` gris, T-45 del 2026-12-04 · 1.19: el ZIP de entrega se revisa contra una lista amplia de secretos, y las acciones se fijan por SHA, T-47 del 2026-12-05)
+**Documentos relacionados:** `intent.md` v1.2 · `docs/adr/0001-export-response.md` (ADR-0001)
 
 ---
 
@@ -32,6 +32,7 @@ Estas decisiones las tomó la autora antes de escribir la especificación. Todo 
 | D-16 | **Pestaña Estimar:** tres tarjetas de rango (20%, 15%, 10%) con la del rango aplicado resaltada en su color, según `porcentaje_servicio` de `calcular_cuenta()`; la zona se elige en **un solo `st.selectbox`** construido desde `zonas_domicilio`, con el costo en el nombre ("La Trocha (+₡2.000)"); el estimado **se recalcula al cambiar un campo, sin botón Calcular** (reemplaza el paso 1 de 4.3). **Precisiones de T-27 (decisiones de Yeimy, 2026-11-25):** el monto es un campo de texto ("30000", "30.000" o "₡30.000"); el formulario empieza vacío (sin monto no se muestra el desglose ni un error); el monto se recalcula al presionar Enter o salir del campo, y la zona y la casilla, al instante. Los nombres y porcentajes de las tarjetas se arman con `tarifas`. | La calculadora es local y no gasta cuota, así que puede responder en vivo. La lista única es más simple para el cliente y cumple RF-13. |
 | D-17 | **HTML y CSS solo para lo que se muestra** (`st.html`): encabezado, tarjetas, desglose y burbujas. Todo lo que el cliente usa (campo de pregunta, monto, zona, primera compra, botones) son **widgets de Streamlit**. Los colores base van en `.streamlit/config.toml` y el CSS en `src/estilos.py`. **Todo texto del cliente o de Gemini que se muestre en HTML pasa por `html.escape()`.** **Excepción (decisión de Yeimy, ajuste de T-27, 2026-11-25):** un script mínimo (`estilos.SCRIPT_IDIOMA`, con `unsafe_allow_javascript`) marca la página en español (`lang="es"`, `translate="no"` y `<meta name="google" content="notranslate">`), porque Streamlit la marca como inglés y la traducción automática de Chrome cambiaba textos ("cargo" → "carga", montos sin ₡). No toca textos del cliente ni de Gemini. | Python recibe los valores de los widgets y no los de un botón HTML. Escapar el texto evita que una pregunta con código se ejecute en la página. |
 | D-18 | En **modo demostración**, el encabezado muestra la etiqueta amarilla **"DEMO"** y, debajo, una franja con el aviso *"Modo demostración: las respuestas son simuladas."* (RF-20). El aviso de audio de RF-20 (*"Modo demostración: el audio no está disponible."*) se muestra en la respuesta, en el lugar del reproductor. | El banner de RF-20 queda visible sin romper el diseño. |
+| D-19 | **Descarga de la última respuesta (laboratorio 3):** el texto de la última respuesta se descarga como `respuesta.txt` en UTF-8 con `st.download_button`. El archivo se arma **en memoria** a partir de `st.session_state.ultima`, con **solo el texto de la respuesta**. Si la última consulta falló, no hay descarga; si solo falló el audio, sí la hay (decisiones de Yeimy, 2026-12-04). | Cumple CA-04: no escribe archivos en el servidor ni llama a ninguna API, y es coherente con RNF-15. Alternativas comparadas en `docs/adr/0001-export-response.md`. |
 
 ---
 
@@ -88,6 +89,15 @@ Estas decisiones las tomó la autora antes de escribir la especificación. Todo 
 | **RF-30** | En el modo demostración, la búsqueda por palabras clave debe **ignorar mayúsculas y tildes** ("SINPE" = "sinpe"; "envio" = "envío"). |
 | **RF-31** | Mientras se procesa una pregunta, el botón **Enviar** debe estar desactivado, para evitar envíos dobles que gasten cuota y créditos. |
 
+### Descarga de la última respuesta (laboratorio 3)
+
+| ID | Requisito |
+|---|---|
+| **RF-32** | **Descarga (CA-01).** Si la última consulta tiene una respuesta de texto válida, la pestaña Preguntar muestra, debajo de la respuesta, el botón **"Descargar respuesta"**. El botón entrega el archivo `respuesta.txt` en UTF-8 con el texto de la respuesta **exactamente como se ve en pantalla** (`resultado["respuesta"]`): tildes, ñ, ₡ y, en modo demo, el prefijo [RESPUESTA SIMULADA]. **Solo el texto:** sin la pregunta, la fuente, la categoría, la hora ni el audio (decisión de Yeimy, 2026-12-04). Los mensajes fijos (RF-21, incluido el de precios y marcas de productos, RF-24 y RF-25) también se descargan, porque son la respuesta que vio el cliente y traen el WhatsApp o la fórmula de cálculo (decisión de Yeimy, 2026-12-04). |
+| **RF-33** | **Sin respuesta (CA-02).** Si no hay una respuesta válida (todavía no hay consulta, la última consulta terminó en un error del servicio y `resultado` es `None`, o el texto está vacío o tiene solo espacios), el botón se muestra **desactivado** y no se crea ningún archivo. **Presentación (decisión de Yeimy, 2026-12-04):** al abrir la app, sin ninguna consulta todavía, el botón desactivado no muestra un aviso visible, para que no parezca un error: el texto *"Todavía no hay una respuesta para descargar."* va solo en la ayuda emergente del botón (`help`). Si ya hubo una consulta y no dejó texto válido (error del servicio, texto vacío o con solo espacios), además se muestra ese aviso debajo del botón, como un `st.caption` gris, sin color de error, porque el error ya se ve en la burbuja de aviso (decisión de Yeimy en T-45, 2026-12-04). Las preguntas que no pasan la validación (RF-02) no cambian la última respuesta. |
+| **RF-34** | **Solo la última (CA-03).** Cada respuesta exitosa reemplaza a la anterior en la descarga. Si la consulta más reciente falla, no se ofrece la respuesta anterior (RF-33), para que el archivo nunca corresponda a otra pregunta (decisión de Yeimy). Si solo falla ElevenLabs, el texto se descarga igual (RF-19). |
+| **RF-35** | **Sin efectos (CA-04).** Descargar no llama a Gemini ni a ElevenLabs, no escribe archivos en el servidor (el archivo se arma en memoria, D-19) y no cambia `st.session_state.historial`, `st.session_state.ultima` ni el audio. El archivo no incluye claves, configuración, metadatos ni el historial. |
+
 ---
 
 ## 3. Requisitos no funcionales
@@ -110,6 +120,7 @@ Estas decisiones las tomó la autora antes de escribir la especificación. Todo 
 | **RNF-14** | Coherencia de datos | Los montos y porcentajes escritos en las FAQ deben coincidir con la sección `tarifas`. Una prueba automática lo verifica, y la base no se considera válida si falla. |
 | **RNF-15** | Privacidad | El historial vive solo en la memoria de la sesión (`st.session_state`): no se guarda en disco y se borra al cerrar o recargar la página. Los registros de consola no incluyen las preguntas de los clientes. |
 | **RNF-16** | Mantenibilidad | Las versiones exactas de las dependencias se fijan en `requirements.txt` (`paquete==versión`), para que un cambio en los SDK no rompa el proyecto. |
+| **RNF-17** | Mantenibilidad | Las herramientas de desarrollo **Ruff** (linter) y **Bandit** (análisis de seguridad, SAST) se fijan con versión exacta en `requirements-dev.txt`, que empieza con `-r requirements.txt`. No van en `requirements.txt` porque la app no las necesita para ejecutarse (decisión de Yeimy, laboratorio 3). `pytest` se queda en `requirements.txt` para no cambiar la instalación de RNF-10. **La configuración de Ruff va en `ruff.toml`**, versionado en Git: `target-version = "py311"` (la versión mínima de RNF-10) y reglas fijas `select = ["E4", "E7", "E9", "F"]`, que son las de Ruff por defecto escritas de forma explícita, para que un cambio de versión de Ruff no cambie lo que se revisa. La computadora de desarrollo y GitHub Actions usan el mismo archivo. |
 
 ---
 
@@ -185,6 +196,7 @@ La calculadora **no llama a ninguna API**, así que funciona sin conexión.
 | `src/texto.py` | `recortar()`: la regla de recorte de RF-10, compartida por el chat y el audio (T-23). | — |
 | `src/historial.py` | Arma las entradas del historial de la sesión; no guarda nada en disco (RF-17, RNF-15; T-28). | `calculadora` |
 | `src/estilos.py` | CSS de la interfaz, carga de las letras y funciones que arman el HTML de lo que solo se muestra (encabezado, tarjetas, desglose, burbujas), con el texto escapado (D-12, D-17). | — |
+| `src/exportacion.py` | `ultima_respuesta()` obtiene el texto de la última respuesta de la sesión y `codificar_respuesta()` lo valida y lo convierte en bytes UTF-8 para la descarga (RF-32 a RF-35, sección 5.8). Función pura: sin Streamlit, sin disco y sin API (laboratorio 3). | — |
 
 ### 4.5 Dependencias
 
@@ -197,6 +209,8 @@ La calculadora **no llama a ninguna API**, así que funciona sin conexión.
 | `pytest` | Pruebas automatizadas |
 
 Las versiones exactas se fijan en `requirements.txt` cuando se instalen por primera vez, y quedan registradas en `plan.md`.
+
+**Herramientas de desarrollo (RNF-17, laboratorio 3):** `ruff` (revisión de calidad y estilo) y `bandit` (revisión de seguridad), en `requirements-dev.txt`. No son dependencias de la app: se usan en la computadora de desarrollo y en GitHub Actions. Sus versiones exactas se fijan al instalarlas y se anotan en `plan.md`, sección 8.
 
 ---
 
@@ -339,6 +353,42 @@ Las versiones exactas se fijan en `requirements.txt` cuando se instalen por prim
 - **Salida:** el mismo formato que en 5.5, con el texto precedido por `[RESPUESTA SIMULADA]`.
 - Si ninguna FAQ coincide por palabras clave, devuelve `informacion_suficiente: false`.
 
+### 5.8 Exportación: `exportacion.ultima_respuesta()` y `exportacion.codificar_respuesta()`
+
+*Laboratorio 3; decisión D-19 y ADR-0001. La exportación se divide en dos funciones puras que siguen el flujo pedido en el laboratorio: **obtener** la última respuesta → **validar** → **codificar** en UTF-8 → **entregar** la descarga (este último paso lo hace `app.py`). Decisión de Yeimy, 2026-12-04.*
+
+#### 5.8.1 `ultima_respuesta(ultima: dict | None) -> str | None` (obtener)
+
+- **Entrada:** `st.session_state.ultima`, es decir, `{"pregunta", "resultado", "error"}`, o `None` si todavía no hay consulta.
+- **Salida:** el texto de `ultima["resultado"]["respuesta"]` **sin cambios**, o `None` si no hay consulta, si la última consulta terminó en un error del servicio (`resultado` es `None`), si `resultado` no tiene la clave `respuesta` o si `respuesta` no es texto.
+- No decide si el texto está vacío: eso lo hace `codificar_respuesta()`.
+
+| Entrada (`ultima`) | Salida esperada |
+|---|---|
+| `None` (sin consulta) | `None` |
+| `{"pregunta": "…", "resultado": None, "error": "No hay conexión…"}` | `None` (CA-02) |
+| `{"pregunta": "…", "resultado": {"respuesta": "Puede hacer el SINPE Móvil al 8888-0000.", "audio": None, "aviso_audio": "El audio no está disponible en este momento."}, "error": None}` | `"Puede hacer el SINPE Móvil al 8888-0000."`: falló el audio, no el texto (CA-03, RF-19) |
+| `{"pregunta": "…", "resultado": {"fuentes": []}, "error": None}` (sin `respuesta`) | `None` |
+
+#### 5.8.2 `codificar_respuesta(texto: str | None) -> bytes | None` (validar y codificar)
+
+- **Entrada:** el texto que devuelve `ultima_respuesta()`.
+- **Salida:** el texto codificado en UTF-8 (sin BOM), listo para `st.download_button`, o `None` si `texto` es `None`, está vacío o tiene solo espacios (`texto.strip() == ""`) (RF-33).
+- El texto se exporta **sin cambios**: no se recorta, no se le quitan espacios y no se prepara para la voz (RF-26 es solo para ElevenLabs).
+
+| Entrada (`texto`) | Salida esperada |
+|---|---|
+| `"La compra es el jueves y la lista se recibe todo el miércoles. Gracias, señora Peña."` | Los bytes UTF-8 de ese texto; al decodificarlos, el texto es idéntico (CA-01) |
+| `"[RESPUESTA SIMULADA] El cargo es del 15% entre ₡15.000 y ₡40.000."` (modo demo) | El texto con el prefijo y los ₡, sin cambios |
+| `None` · `""` · `"   \n"` | `None` (CA-02) |
+
+#### 5.8.3 Reglas comunes y uso en `app.py`
+
+- Ninguna de las dos funciones usa Streamlit, lee o escribe archivos, ni llama a una API. Tampoco modifican lo que reciben.
+- **Por qué devuelven `None` y no lanzan `ErrorValidacion`,** a diferencia de `validar_pregunta()` y `validar_monto()` (5.1, 5.2): no tener una respuesta para descargar no es un error del cliente, sino un estado normal de la app (por ejemplo, al abrirla). La interfaz solo necesita saber si activa el botón, y `None` lo dice sin un `try/except` cada vez que se dibuja la pantalla. `ErrorValidacion` se sigue usando para lo que el cliente escribe mal (RF-02, RF-16).
+- **Constantes:** `NOMBRE_ARCHIVO = "respuesta.txt"` · `TIPO_MIME = "text/plain"` · `AVISO_SIN_RESPUESTA = "Todavía no hay una respuesta para descargar."`
+- **En `app.py`:** `datos = exportacion.codificar_respuesta(exportacion.ultima_respuesta(st.session_state.ultima))` y luego `st.download_button("Descargar respuesta", data=datos or b"", file_name=NOMBRE_ARCHIVO, mime=TIPO_MIME, disabled=datos is None, on_click="ignore")`, debajo de la respuesta. **`on_click="ignore"`** (decisión de Yeimy, 2026-12-04): la descarga ocurre solo en el navegador y la app no se vuelve a ejecutar, así que al descargar no corre nada en Python (CA-04, RF-35). La opción existe en Streamlit 1.67.0 (verificado en la documentación del paquete instalado). Si `datos` es `None`, el botón queda desactivado con `help=AVISO_SIN_RESPUESTA`; el aviso visible debajo del botón (`st.caption` gris, RF-33) se muestra solo si `st.session_state.ultima` no es `None`, es decir, si ya hubo una consulta (RF-33). `app.py` importa el módulo (`from src import exportacion`) y llama a las funciones a través de él, para que las pruebas de integración puedan envolverlas con `monkeypatch`.
+
 ---
 
 ## 6. Estructura de archivos y configuración
@@ -353,9 +403,14 @@ lab_2_Personal-shopper/
 ├── README.md
 ├── reflexion.md
 ├── requirements.txt
+├── requirements-dev.txt  ← Ruff y Bandit, solo desarrollo (RNF-17)
+├── ruff.toml             ← reglas de Ruff, iguales en local y en CI (RNF-17)
 ├── .env.example          ← nombres de variables, sin secretos
 ├── .env                  ← claves reales (NO se sube a Git)
 ├── .gitignore
+├── .github/
+│   └── workflows/
+│       └── ci.yml        ← CI (pytest, Ruff, Bandit) y CD (ZIP) (laboratorio 3)
 ├── app.py
 ├── src/
 │   ├── __init__.py
@@ -368,13 +423,16 @@ lab_2_Personal-shopper/
 │   ├── asistente.py
 │   ├── demo.py
 │   ├── errores.py
+│   ├── exportacion.py    ← descarga de la última respuesta (RF-32 a RF-35)
 │   ├── texto.py          ← recorte a 400 caracteres (RF-10)
 │   ├── historial.py      ← entradas del historial de la sesión
 │   └── estilos.py        ← CSS y HTML de la interfaz (D-17)
 ├── .streamlit/
 │   └── config.toml       ← colores base del tema (D-12)
 ├── docs/
-│   └── prototipo_interfaz.html  ← referencia visual aprobada (D-12)
+│   ├── prototipo_interfaz.html  ← referencia visual aprobada (D-12)
+│   └── adr/
+│       └── 0001-export-response.md  ← decisión de la descarga (laboratorio 3)
 ├── data/
 │   └── base_conocimiento.json
 ├── cache_audio/          ← audios reutilizables (NO se sube a Git)
@@ -396,6 +454,7 @@ lab_2_Personal-shopper/
     ├── test_voz.py
     ├── test_demo.py
     ├── test_coherencia_base.py
+    ├── test_exportacion.py
     └── test_seguridad.py
 ```
 
@@ -460,6 +519,7 @@ venv/
 | ElevenLabs sin conexión o con error | `ErrorConexion` / `ErrorServicio` | "El audio no está disponible en este momento." | El texto se muestra igual. |
 | Créditos de ElevenLabs agotados | `ErrorCuota` | "Se agotaron los créditos de audio de este mes. La respuesta se muestra solo en texto." | El texto se muestra igual. Los audios en caché siguen funcionando. |
 | Modo demo (`MODO_DEMO=true`) | — | "Modo demostración: el audio no está disponible." | No se llama a ElevenLabs (RF-20). *Agregado en T-23 (decisión de Yeimy).* |
+| Descarga sin respuesta válida | — | "Todavía no hay una respuesta para descargar." | El botón de descarga queda desactivado y no se crea ningún archivo (RF-33). Sin consultas todavía, el mensaje va solo en la ayuda emergente del botón; después de una consulta sin texto válido, también se muestra debajo del botón. No se llama a ninguna API. *Agregado en el laboratorio 3.* |
 
 **Presentación en pantalla (decisiones de Yeimy en T-29, 2026-11-26):** los errores del servicio se muestran en una burbuja de aviso (fondo rosado claro, borde fucsia y ⚠️), en el lugar de la respuesta; los que mencionan WhatsApp llevan el botón "Escribir por WhatsApp" (el de "sin conexión" no, porque sin internet no abriría); si la base o la configuración fallan al abrir, se muestran el encabezado, el aviso con el botón y el pie, con el teléfono de respaldo `errores.TELEFONO_WHATSAPP` (igual al de la base, verificado por una prueba). Con la cuota agotada, la consola le sugiere a la dueña activar `MODO_DEMO=true`.
 
@@ -510,8 +570,11 @@ Se usa **pytest**. Las pruebas automatizadas **no llaman a las API reales**: usa
 | `test_demo.py` | Modo demo sin llamadas a la API; coincidencia sin distinguir mayúsculas ni tildes (RF-30); sin coincidencia → información insuficiente. | Modo sin créditos |
 | `test_coherencia_base.py` | Los porcentajes y montos de FAQ-02, FAQ-03 y FAQ-07 coinciden con la sección `tarifas` (RNF-14); ninguna respuesta de la base pasa de 400 caracteres (RF-27). | Validación de datos |
 | `test_seguridad.py` | `.env` está en `.gitignore`; `.env.example` no contiene valores en las variables `*_API_KEY`. | Claves fuera de Git |
+| `test_exportacion.py` y `test_app.py` | **Unitarias (`test_exportacion.py`), sin red ni disco:** `ultima_respuesta()`: sin consulta, error del servicio o sin `respuesta` → `None` (CA-02); respuesta con el audio fallido → devuelve el texto (CA-03). `codificar_respuesta()`: texto con tildes, ñ y ₡ → bytes UTF-8 idénticos al decodificar (CA-01); `None`, vacío o solo espacios → `None` (CA-02); prefijo del modo demo sin cambios. Ninguna de las dos modifica lo que recibe ni abre archivos (`builtins.open` parcheado) (CA-04). **De integración (`test_app.py`, AppTest con `asistente.responder` simulado y contado):** dos consultas seguidas → `codificar_respuesta()` recibe solo el texto de la segunda respuesta (CA-03); con `audio: None` el botón sigue activo (CA-03); al abrir la app, botón desactivado y sin aviso visible (CA-02); con un error del servicio, botón desactivado y aviso visible (CA-02); al hacer `click()` en el botón, `responder` no se vuelve a llamar y `historial` y `ultima` no cambian (CA-04). `AppTest` de Streamlit 1.67 permite leer `label` y `disabled` del botón y hacer `click()`, pero no leer los bytes del archivo; por eso el contenido exacto (CA-01) se prueba en las funciones puras. Todas se escriben antes de implementar (TDD, T-43). | Laboratorio 3: CA-01 a CA-04 |
 
 Durante el desarrollo se agregaron además `test_app.py` (interfaz con `AppTest`), `test_config.py`, `test_estilos.py`, `test_historial.py` y `test_evaluar.py`, y `conftest.py`, que bloquea la red real. Al 2026-11-26 son 682 pruebas aprobadas (detalle por archivo en `plan.md`, T-31).
+
+**Verificación automática (laboratorio 3):** el workflow `.github/workflows/ci.yml` ejecuta `pytest`, `ruff check src tests app.py` y `bandit -r src app.py` en cada Pull Request y en cada push a `main`, sin claves de API (las pruebas usan mocks y `conftest.py` bloquea la red). **Versión de Python del CI: 3.14**, la misma con la que se verificaron el proyecto y las versiones exactas de `requirements.txt` (T-06, T-08); decisión de Yeimy del 2026-12-04. El mínimo de 3.11 de RNF-10 no se comprueba en el CI: es una limitación conocida. El laboratorio pide `bandit -r src`; también se revisa `app.py` porque es el archivo que cambia para agregar el botón (decisión de Yeimy, 2026-12-04). `tests/` no se revisa con Bandit porque allí `assert` es normal. Si una herramienta encuentra un problema, el job falla. Después de un push a `main` con el job de calidad aprobado, se genera un ZIP versionado del código rastreado por Git como artifact de GitHub Actions, sin `.env` ni datos privados. **Nombre del ZIP:** `personal-shopper-<número de ejecución>-<commit corto>.zip`, por ejemplo `personal-shopper-12-4540131.zip`. El número de ejecución (`github.run_number`) ordena las entregas y el commit corto (los primeros 7 caracteres de `github.sha`) indica exactamente qué versión del código contiene. El artifact lleva el mismo nombre. El ZIP se crea con `git archive --format=zip HEAD`, que solo incluye los archivos rastreados por Git (`.env` y `cache_audio/` quedan fuera por `.gitignore`). Antes de publicarlo, un paso revisa la lista del ZIP y falla si encuentra archivos con posibles secretos: `.env` y sus variantes (`.env.local`, `.env.prod`…), llaves privadas (`.pem`, `.key`, `.p12`, `.pfx`, `id_rsa`, `id_ed25519`) o `.streamlit/secrets.toml`. Se permite `.env.example`, que no tiene claves (decisión de Yeimy, T-47). El ZIP se sube tal cual (`archive: false` en `actions/upload-artifact`), sin un segundo ZIP alrededor, y GitHub lo guarda 30 días (decisiones de Yeimy). No se excluyen carpetas con `.gitattributes`: el ZIP lleva todo lo que rastrea Git. **Acciones de GitHub:** se fijan al commit exacto (SHA), con la versión en un comentario, para que no cambie lo que se ejecuta si alguien mueve una etiqueta (decisión de Yeimy); las versiones se anotan en `plan.md`, sección 8.
 
 **Conjunto de evaluación (`tests/preguntas_evaluacion.json`):** se define antes de programar y no se cambia después de ver los resultados. Cada caso tiene la pregunta, el tipo y el resultado esperado (la FAQ de origen o el mensaje fijo). Contiene:
 
@@ -564,6 +627,7 @@ Los resultados se registran en `plan.md` como evidencia.
 | Modo demostración | RF-20, RF-30 | Con `MODO_DEMO=true`, el banner es visible, las respuestas llevan [RESPUESTA SIMULADA], no hay llamadas a las API y la búsqueda no distingue mayúsculas ni tildes (`test_demo.py`). |
 | Protección de claves | RNF-01, RNF-02 | `test_seguridad.py` pasa y `git ls-files` no muestra `.env`. |
 | Privacidad del historial | RNF-15 | Al recargar la página, el historial queda vacío y no existe ningún archivo de historial en disco. |
+| Descarga de la última respuesta (laboratorio 3) | RF-32 a RF-35 | Pasan `test_exportacion.py` y las pruebas de la descarga en `test_app.py`. **CA-01:** el texto con tildes y ñ se descarga exacto en UTF-8 como `respuesta.txt`. **CA-02:** sin respuesta, vacía o con espacios → botón desactivado, aviso y ningún archivo. **CA-03:** con dos respuestas seguidas se descarga solo la última, y si ElevenLabs falla el texto se descarga igual. **CA-04:** cero llamadas a Gemini y ElevenLabs al descargar, sin archivos nuevos en el servidor, y el historial y el audio sin cambios. CI en verde en el Pull Request. |
 
 ---
 

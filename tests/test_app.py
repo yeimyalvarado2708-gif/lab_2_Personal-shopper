@@ -4,17 +4,19 @@ Corren en modo demo: no llaman a Gemini ni a ElevenLabs. Los casos de error
 reemplazan ``responder`` por una función falsa.
 """
 
+import copy
 import re
 from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from src import asistente, base_conocimiento
+from src import asistente, base_conocimiento, exportacion
 from src.calculadora import ZONA_PUNTO_ENTREGA
 from src.validacion import MENSAJE_MONTO_INVALIDO
 from src.errores import (
     MENSAJE_AUDIO_DEMO,
+    MENSAJE_AUDIO_NO_DISPONIBLE,
     MENSAJE_CUOTA_AUDIO,
     MENSAJE_CUOTA_GEMINI,
     MENSAJE_SERVICIO_NO_DISPONIBLE,
@@ -454,3 +456,120 @@ def test_la_pregunta_del_historial_se_escapa():
     at = preguntar(abrir(), "<b>hola</b> ¿SINPE?")
     assert "<b>hola</b>" not in html_historial(at)
 
+
+# ---------- T-43: descarga de la última respuesta (RF-32 a RF-35, spec 5.8) ----------
+# Escritas antes de implementar (TDD): fallan porque el botón todavía no existe.
+# AppTest no expone los bytes del archivo; el contenido exacto (CA-01) se prueba
+# en test_exportacion.py, y aquí, lo que le llega a codificar_respuesta().
+
+ETIQUETA_DESCARGA = "Descargar respuesta"
+
+
+class ResponderFalso:
+    """Reemplaza ``asistente.responder``: devuelve (o lanza) los resultados en orden y cuenta las llamadas."""
+
+    def __init__(self, *resultados):
+        self.resultados = list(resultados)
+        self.llamadas = 0
+
+    def __call__(self, *args, **kwargs):
+        resultado = self.resultados[min(self.llamadas, len(self.resultados) - 1)]
+        self.llamadas += 1
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+
+@pytest.fixture
+def codificados(monkeypatch):
+    """Envuelve ``exportacion.codificar_respuesta`` para registrar cada texto que recibe."""
+    recibidos = []
+    original = exportacion.codificar_respuesta
+
+    def envoltura(texto):
+        recibidos.append(texto)
+        return original(texto)
+
+    monkeypatch.setattr(exportacion, "codificar_respuesta", envoltura)
+    return recibidos
+
+
+def boton_descarga(at):
+    botones = [b for b in en_preguntar(at).get("download_button") if b.label == ETIQUETA_DESCARGA]
+    assert len(botones) == 1, f'La pestaña Preguntar no tiene el botón "{ETIQUETA_DESCARGA}".'
+    return botones[0]
+
+
+def textos_preguntar(at):
+    """Todo el texto visible de la pestaña Preguntar, sin importar el tipo de elemento."""
+    pestana = en_preguntar(at)
+    partes = [h.proto.body for h in pestana.get("html")]
+    for tipo in ("markdown", "caption", "text", "info", "warning", "error", "success"):
+        partes += [e.value for e in pestana.get(tipo)]
+    return "\n".join(partes)
+
+
+def test_descarga_con_dos_consultas_seguidas_solo_la_ultima(monkeypatch, codificados):
+    """CA-03 y RF-34: cada respuesta exitosa reemplaza a la anterior en la descarga."""
+    primera = respuesta(respuesta="Puede pagar por SINPE Móvil al 8888-0000.")
+    segunda = respuesta(respuesta="La compra es el jueves y la lista se recibe el miércoles.")
+    falso = ResponderFalso(primera, segunda)
+    monkeypatch.setattr(asistente, "responder", falso)
+    at = preguntar(abrir(), "¿Cómo pago?")
+    at = preguntar(at, "¿Cuándo es la compra?")
+    assert not at.exception
+    boton = boton_descarga(at)
+    assert not boton.disabled
+    assert falso.llamadas == 2
+    assert codificados[-1] == segunda["respuesta"]
+
+
+def test_descarga_activa_aunque_falle_el_audio(monkeypatch, codificados):
+    """CA-03 y RF-19: si solo falla ElevenLabs, el texto se descarga igual."""
+    resultado = respuesta(audio=None, aviso_audio=MENSAJE_AUDIO_NO_DISPONIBLE)
+    monkeypatch.setattr(asistente, "responder", ResponderFalso(resultado))
+    at = preguntar(abrir(), "¿Cómo pago?")
+    assert not at.exception
+    assert not boton_descarga(at).disabled
+    assert codificados[-1] == resultado["respuesta"]
+
+
+def test_descarga_al_abrir_desactivada_y_sin_aviso_visible():
+    """CA-02 y RF-33: sin consultas, el aviso va solo en la ayuda emergente del botón."""
+    at = abrir()
+    assert not at.exception
+    boton = boton_descarga(at)
+    assert boton.disabled
+    assert boton.help == exportacion.AVISO_SIN_RESPUESTA
+    assert exportacion.AVISO_SIN_RESPUESTA not in textos_preguntar(at)
+
+
+def test_descarga_con_error_del_servicio_desactivada_y_con_aviso(monkeypatch):
+    """CA-02, RF-33 y RF-34: no se ofrece la respuesta anterior y se avisa debajo del botón."""
+    falso = ResponderFalso(respuesta(), ErrorConexion())
+    monkeypatch.setattr(asistente, "responder", falso)
+    at = preguntar(abrir(), "¿Cómo pago?")
+    at = preguntar(at, "¿Cuándo es la compra?")
+    assert not at.exception
+    assert boton_descarga(at).disabled
+    assert exportacion.AVISO_SIN_RESPUESTA in textos_preguntar(at)
+
+
+def test_descargar_no_vuelve_a_consultar_ni_cambia_la_sesion(monkeypatch, tmp_path):
+    """CA-04 y RF-35: sin llamadas nuevas, sin archivos en el servidor, historial y ultima iguales."""
+    monkeypatch.chdir(tmp_path)
+    falso = ResponderFalso(respuesta())
+    monkeypatch.setattr(asistente, "responder", falso)
+    at = preguntar(abrir(), "¿Cómo pago?")
+    assert falso.llamadas == 1
+    historial_antes = copy.deepcopy(at.session_state["historial"])
+    ultima_antes = copy.deepcopy(at.session_state["ultima"])
+
+    boton_descarga(at).click()
+    at.run()
+
+    assert not at.exception
+    assert falso.llamadas == 1
+    assert at.session_state["historial"] == historial_antes
+    assert at.session_state["ultima"] == ultima_antes
+    assert list(tmp_path.iterdir()) == []

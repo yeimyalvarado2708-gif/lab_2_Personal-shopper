@@ -3,7 +3,7 @@
 **Laboratorio 2 · Desafío 1 · LE Claude Code**
 **Autora:** Yeimy Alvarado
 **Fecha:** 2026-11-23
-**Versión:** 1.1 (1.1: alcance y privacidad alineados con la decisión D-02 del spec, en la revisión final T-39 del 2026-11-26)
+**Versión:** 1.2 (1.1: alcance y privacidad alineados con la decisión D-02 del spec, en la revisión final T-39 del 2026-11-26 · 1.2: sección 9, descarga de la última respuesta, laboratorio 3, 2026-12-04)
 
 ---
 
@@ -129,3 +129,43 @@ La solución se considera exitosa si cumple **todas** estas condiciones:
 7. **Protege las claves:** se verifica que `.env` no está en el repositorio y que `.env.example` no contiene secretos.
 
 La verificación se documentará con capturas o un video que muestren el texto generado, el audio y el manejo de al menos un error, además del resultado de `pytest`.
+
+---
+
+## 9. Evolución: descargar la última respuesta (Laboratorio 3)
+
+**Fecha:** 2026-12-04 · **Rama:** `feature/export-response` · **Decisión técnica:** `docs/adr/0001-export-response.md`
+
+### 9.1 Problema
+
+El cliente lee la respuesta en pantalla, pero no la puede guardar. Si quiere volver a ver el número de SINPE, las tarifas o la fecha de compra, tiene que preguntar otra vez: espera una respuesta nueva, se gasta cuota de Gemini y, si genera audio, créditos de ElevenLabs. Además, la conversación se borra al recargar la página (RNF-15).
+
+### 9.2 Valor para el usuario
+
+- **Cliente:** guarda la última respuesta en un archivo de texto (`respuesta.txt`) para leerla después o reenviarla, sin internet y sin volver a preguntar.
+- **Dueña:** menos preguntas repetidas por la misma información.
+- **Costo:** la descarga no llama a Gemini ni a ElevenLabs, así que no gasta cuota ni créditos.
+
+### 9.3 Historia de usuario
+
+#### HU-04 — Descargar la última respuesta
+
+**Como** cliente, **quiero** descargar la última respuesta del asistente como archivo de texto, **para** guardarla y consultarla sin volver a preguntar.
+
+**Criterios de aceptación** (del laboratorio; detalle en `spec.md`, RF-32 a RF-35):
+- **CA-01:** si hay una respuesta de texto válida, se descarga como `respuesta.txt`, en UTF-8, con el mismo contenido que se ve en pantalla.
+- **CA-02:** si no hay respuesta, o está vacía o tiene solo espacios, la descarga se desactiva con un mensaje claro y no se crea un archivo vacío.
+- **CA-03:** si llega una respuesta nueva, la descarga contiene solo esa última respuesta; si falla ElevenLabs, el texto se puede descargar igual.
+- **CA-04:** descargar no llama a servicios externos, no guarda archivos en el servidor y no cambia el historial ni el audio.
+
+### 9.4 Alcance
+
+**Incluye:** un botón de descarga en la pestaña Preguntar con **solo el texto de la última respuesta** de la sesión (decisión de Yeimy, 2026-12-04).
+
+**No incluye:** la pregunta, la fuente, la categoría, la hora o el audio dentro del archivo; el historial completo; otros formatos (PDF, Word); guardar archivos en el servidor; bases de datos; cambiar de framework; servicios de pago. Se siguen usando datos ficticios (8888-0000).
+
+### 9.5 Definición de éxito
+
+1. Las pruebas automatizadas de CA-01 a CA-04 pasan sin llamar a Gemini ni a ElevenLabs.
+2. Las funciones anteriores (texto, audio, calculadora, historial, modo demo) siguen funcionando: las 682 pruebas existentes siguen aprobadas.
+3. El cambio entra a `main` por un Pull Request con CI en verde (pytest, Ruff y Bandit) y revisión humana.
